@@ -362,7 +362,13 @@ const $ = id => document.getElementById(id);
 const key = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
 const getEnglishDate = () => new Date().toLocaleDateString("en-US",{year:"numeric",month:"long",day:"numeric"});
 
+// ما نحفظ أي شي قبل ما تتحمل البيانات بنجاح، عشان ما نكتب أصفار فوق بيانات المستخدم
+function notReady(){
+  alert("بياناتك لسه ما تحمّلت. انتظر لحظة، وإذا ما تحمّلت تأكد من الإنترنت وأعد تحميل الصفحة.");
+}
+
 function save(){
+  if(!loaded) return;
   if(!HAS_FB){
     localStorage.setItem("offlineData", JSON.stringify({count, readingHistory, ahdStreak, ahdBest, ahdLastRead, ahdHistory}));
     return;
@@ -474,9 +480,9 @@ if(HAS_FB) auth.onAuthStateChanged(user => {
     render();
   }).catch(e => {
     console.error("Error getting document:", e);
-    loaded = true;
-    render();
-    alert("تعذر تحميل بياناتك من السيرفر: " + e.message + "\nتأكد من الإنترنت ومن قواعد Firestore.");
+    // loaded تبقى false: الأزرار ما تشتغل والحفظ متوقف، فما تنمسح البيانات اللي على السيرفر
+    $("userInfo").innerText = "⚠️ تعذر تحميل بياناتك، أعد تحميل الصفحة";
+    alert("تعذر تحميل بياناتك من السيرفر: " + e.message + "\nتأكد من الإنترنت وأعد تحميل الصفحة. بياناتك المحفوظة ما تأثرت.");
   });
 });
 setInterval(() => { if(loaded){ if(evalAhd()) save(); render(); } }, 60000);
@@ -488,6 +494,7 @@ $("logoutBtn").onclick = () => {
 
 // تسجيل عاشوراء
 $("addBtn").onclick = () => {
+  if(!loaded) return notReady();
   const today = getEnglishDate();
   if(readingHistory.length && readingHistory[readingHistory.length-1] === today){
     alert("لقد قمت بتسجيل القراءة لهذا اليوم بالفعل!\nDate: " + today); return;
@@ -495,6 +502,7 @@ $("addBtn").onclick = () => {
   count++; readingHistory.push(today); render(); save();
 };
 $("resetBtn").onclick = () => {
+  if(!loaded) return notReady();
   if(confirm("هل أنت متأكد أنك تبي تصفر العداد وتمسح السجل بالكامل وتبدأ من جديد؟")){
     count = 0; readingHistory = []; render(); save();
   }
@@ -502,7 +510,7 @@ $("resetBtn").onclick = () => {
 
 // تسجيل دعاء العهد
 $("ahdBtn").onclick = () => {
-  if(!loaded) return;
+  if(!loaded) return notReady();
   const today = key(new Date());
   if(ahdLastRead === today){ alert("سجلت دعاء العهد اليوم بالفعل ✅"); return; }
   if(new Date().getHours() >= CUTOFF_HOUR){ alert("وقت التسجيل من 12 الليل إلى " + CUTOFF_HOUR + " الصبح"); return; }
